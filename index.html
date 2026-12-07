@@ -1173,28 +1173,40 @@ authForm.addEventListener('submit', async (event) => {
   }
 
   try {
-    // These are the exact routes and request fields implemented by worker.js.
-    const endpoint = creatingAccount ? '/api/register' : '/api/login';
-    const payload = creatingAccount
-      ? { full_name: name, email, password }
-      : { email, password };
-    const result = await varioPayRequest(endpoint, payload);
+    if (creatingAccount) {
+      const registration = await varioPayRequest('/api/auth/register', { email, password });
+      if (!registration.success) {
+        alert(registration.error || 'Unable to create your account.');
+        return;
+      }
+    }
 
-    if (!result.success || !result.token || !result.user?.id) {
-      alert(result.error || (creatingAccount ? 'Unable to create your account.' : 'Authentication failed.'));
+    // The deployed API returns a session token and userId only from login.
+    const result = await varioPayRequest('/api/auth/login', { email, password });
+    if (!result.success || !result.token || !result.userId) {
+      alert(result.error || 'Authentication failed.');
       return;
     }
 
-    const displayName = result.user.full_name ||
-      name ||
+    const profile = await varioPayRequest(
+      '/api/users/' + encodeURIComponent(result.userId),
+      null,
+      result.token
+    );
+    if (!profile.success || !profile.user) {
+      alert(profile.error || 'Your account was created, but the profile could not be loaded. Please sign in.');
+      return;
+    }
+
+    const displayName = name ||
       localStorage.getItem('varioPayDisplayName') ||
-      (result.user.email || email).split('@')[0] ||
+      (profile.user.email || email).split('@')[0] ||
       'VARIO PAY User';
 
     sessionStorage.setItem('varioPayToken', result.token);
-    localStorage.setItem('varioPayUserId', result.user.id);
+    localStorage.setItem('varioPayUserId', result.userId);
     localStorage.setItem('varioPayDisplayName', displayName);
-    localStorage.setItem('varioPayEmail', result.user.email || email);
+    localStorage.setItem('varioPayEmail', profile.user.email || email);
 
     openDashboard(displayName);
     loadCloudProfile();
@@ -1422,18 +1434,20 @@ async function restoreExistingSession(){
   }
 
   try {
-    const result = await varioPayRequest('/api/me', null, token);
+    const result = await varioPayRequest(
+      '/api/users/' + encodeURIComponent(userId),
+      null,
+      token
+    );
     if (!result?.success || !result.user) {
       sessionStorage.removeItem('varioPayToken');
       localStorage.removeItem('varioPayUserId');
       return;
     }
 
-    const displayName = result.user.full_name ||
-      localStorage.getItem('varioPayDisplayName') ||
+    const displayName = localStorage.getItem('varioPayDisplayName') ||
       (result.user.email || '').split('@')[0] ||
       'VARIO PAY User';
-    localStorage.setItem('varioPayUserId', result.user.id);
     localStorage.setItem('varioPayDisplayName', displayName);
     localStorage.setItem('varioPayEmail', result.user.email || '');
     openDashboard(displayName);
