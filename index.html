@@ -554,6 +554,42 @@ body:after{
   text-align:center;
   line-height:1.35;
 }
+.create-card-icon{
+  width:46px;height:34px;border-radius:9px;position:relative;
+  display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,#087cff,#00c8ff);
+  border:1px solid #7bdcff;box-shadow:0 0 20px #008cff75;
+}
+.create-card-icon:before{
+  content:"";position:absolute;left:0;right:0;top:9px;height:5px;
+  background:#071a3a;opacity:.9;
+}
+.create-card-icon:after{
+  content:"+";position:absolute;right:-8px;top:-10px;
+  width:19px;height:19px;border-radius:50%;display:grid;place-items:center;
+  background:#00df91;color:#031225;border:2px solid #071329;
+  font-size:14px;font-weight:900;
+}
+.avatar{overflow:hidden;position:relative;border:1px solid #2c8cff}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-control{padding:0;cursor:pointer}
+.avatar-control:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.profile-tools{display:grid;gap:10px;margin-top:18px}
+.profile-tools .page-button{margin:0}
+.profile-email{color:#a9b8d2;font-size:12px;margin-top:5px;word-break:break-word}
+.brand-chip{display:inline-flex;align-items:center;gap:10px}
+.moncash-mark{
+  width:32px;height:32px;border-radius:10px;display:inline-grid;place-items:center;
+  background:#ef3d32;color:#fff;font-weight:900;font-size:15px;letter-spacing:-1px;
+}
+.usdt-mark{
+  width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;
+  background:#26a17b;color:#fff;font-weight:900;font-size:20px;
+}
+.tron-mark{
+  width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;
+  background:#e84142;color:#fff;font-weight:900;font-size:17px;
+}
 
 /* ACTIVITY */
 
@@ -880,7 +916,10 @@ body:after{
     <!-- CUSTOMER NAME FIRST -->
 
     <div class="profile-row">
-      <div class="avatar">♟</div>
+      <button class="avatar avatar-control" type="button" onclick="document.getElementById('profilePhotoInput').click()" aria-label="Change profile photo">
+        <img id="dashboardAvatar" alt="Profile photo" class="hidden">
+        <span id="dashboardAvatarFallback">♟</span>
+      </button>
       <div>
         <div class="welcome">Welcome back,</div>
         <div class="customer-name">
@@ -925,7 +964,7 @@ body:after{
 
     <section class="actions">
       <button class="action" type="button" onclick="showMessage('Create Card','Virtual card requests will be available after an authorized card issuer is connected.')">
-        <span class="action-icon">▣</span>
+        <span class="create-card-icon" aria-hidden="true"></span>
         <span>Create<br>Card</span>
       </button>
 
@@ -1020,13 +1059,23 @@ body:after{
     <p>Your personal account information.</p>
     <div class="page-panel">
       <div class="profile-row">
-        <div class="avatar">♟</div>
-        <div>
+        <button class="avatar avatar-control" type="button" onclick="document.getElementById('profilePhotoInput').click()" aria-label="Change profile photo">
+          <img id="profileAvatar" alt="Profile photo" class="hidden">
+          <span id="profileAvatarFallback">♟</span>
+        </button>
+        <div style="min-width:0">
           <div class="customer-name" id="profileName">Louis Vario</div>
-          <p>VARIO PAY demo account</p>
+          <div class="profile-email" id="profileEmail"></div>
+          <p>VARIO PAY account</p>
         </div>
       </div>
-      <button class="page-button" onclick="logout()">↪ Sign Out</button>
+      <input id="profilePhotoInput" type="file" accept="image/*" hidden onchange="saveProfilePhoto(event)">
+      <div class="profile-tools">
+        <button class="page-button" type="button" onclick="editProfileName()">✎ Edit Full Name</button>
+        <button class="page-button" type="button" onclick="document.getElementById('profilePhotoInput').click()">▧ Change Profile Photo</button>
+        <button class="page-button" type="button" onclick="removeProfilePhoto()">✕ Remove Profile Photo</button>
+        <button class="page-button" type="button" onclick="logout()">↪ Sign Out</button>
+      </div>
     </div>
   </section>
 
@@ -1142,6 +1191,7 @@ authForm.addEventListener('submit', async (event) => {
 
     sessionStorage.setItem('varioPayToken', result.token);
     localStorage.setItem('varioPayDisplayName', result.user.full_name);
+    localStorage.setItem('varioPayEmail', result.user.email || email);
 
     openDashboard(result.user.full_name);
 
@@ -1153,8 +1203,11 @@ authForm.addEventListener('submit', async (event) => {
 
 
 function openDashboard(name){
-  document.getElementById('customerName').textContent = name;
-  document.getElementById('profileName').textContent = name;
+  const savedName = localStorage.getItem('varioPayDisplayName') || name;
+  document.getElementById('customerName').textContent = savedName;
+  document.getElementById('profileName').textContent = savedName;
+  document.getElementById('profileEmail').textContent = localStorage.getItem('varioPayEmail') || '';
+  syncProfilePhoto();
 
   authScreen.classList.add('hidden');
   appScreen.classList.remove('hidden');
@@ -1164,11 +1217,82 @@ function openDashboard(name){
 }
 
 function logout(){
+  const token = sessionStorage.getItem('varioPayToken');
+  if(token) varioPayRequest('/api/logout', {}, token).catch(()=>{});
+  sessionStorage.removeItem('varioPayToken');
   appScreen.classList.add('hidden');
   bottomNav.classList.add('hidden');
   authScreen.classList.remove('hidden');
   authForm.reset();
   setAuthMode(false);
+}
+
+function syncProfilePhoto(){
+  const photo = localStorage.getItem('varioPayProfilePhoto');
+  const dashboardImg = document.getElementById('dashboardAvatar');
+  const profileImg = document.getElementById('profileAvatar');
+  const dashboardFallback = document.getElementById('dashboardAvatarFallback');
+  const profileFallback = document.getElementById('profileAvatarFallback');
+  [dashboardImg,profileImg].forEach(img=>{
+    if(photo){img.src=photo;img.classList.remove('hidden');}
+    else{img.removeAttribute('src');img.classList.add('hidden');}
+  });
+  dashboardFallback.classList.toggle('hidden',!!photo);
+  profileFallback.classList.toggle('hidden',!!photo);
+}
+
+function saveProfilePhoto(event){
+  const file = event.target.files && event.target.files[0];
+  if(!file) return;
+  if(!file.type.startsWith('image/')){
+    alert('Please choose an image file.');
+    event.target.value='';
+    return;
+  }
+  if(file.size > 8*1024*1024){
+    alert('Choose an image smaller than 8 MB.');
+    event.target.value='';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    const image = new Image();
+    image.onload = ()=>{
+      const canvas = document.createElement('canvas');
+      const maxSide = 360;
+      const scale = Math.min(1,maxSide/Math.max(image.width,image.height));
+      canvas.width = Math.max(1,Math.round(image.width*scale));
+      canvas.height = Math.max(1,Math.round(image.height*scale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      const compressed = canvas.toDataURL('image/jpeg',0.78);
+      try{
+        localStorage.setItem('varioPayProfilePhoto',compressed);
+        syncProfilePhoto();
+      }catch(error){
+        alert('This photo could not be saved on this device. Try a smaller image.');
+      }
+      event.target.value='';
+    };
+    image.onerror = ()=>alert('Unable to read this image. Please try another one.');
+    image.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeProfilePhoto(){
+  localStorage.removeItem('varioPayProfilePhoto');
+  syncProfilePhoto();
+}
+
+function editProfileName(){
+  const current = localStorage.getItem('varioPayDisplayName') || document.getElementById('customerName').textContent;
+  const updated = prompt('Enter your full name:',current);
+  if(updated === null) return;
+  const clean = updated.trim();
+  if(!clean){alert('Your name cannot be empty.');return;}
+  localStorage.setItem('varioPayDisplayName',clean);
+  document.getElementById('customerName').textContent = clean;
+  document.getElementById('profileName').textContent = clean;
 }
 
 function navigate(pageId,button){
@@ -1199,10 +1323,10 @@ function openFunds(){
 
   document.getElementById('modalOptions').innerHTML = `
     <button class="modal-option" onclick="showMessage('MonCash','MonCash deposits will be available after official payment authorization.')">
-      <strong>MonCash</strong><br><small>Haiti mobile money</small>
+      <span class="brand-chip"><span class="moncash-mark">M</span><span><strong>MonCash</strong><br><small>Haiti mobile money</small></span></span>
     </button>
     <button class="modal-option" onclick="showMessage('USDT TRC20','USDT deposits will be available after the wallet and payment system are connected.')">
-      <strong>USDT TRC20</strong><br><small>TRON network</small>
+      <span class="brand-chip"><span class="usdt-mark">₮</span><span><strong>USDT</strong><br><small>TRON (TRC20) network</small></span><span class="tron-mark">T</span></span>
     </button>
   `;
 
