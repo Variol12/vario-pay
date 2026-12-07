@@ -1174,44 +1174,37 @@ authForm.addEventListener('submit', async (event) => {
 
   try {
     if (creatingAccount) {
-      const registration = await varioPayRequest('/api/auth/register', { email, password });
+      // The deployed Worker uses POST /register and calls the name field "username".
+      const registration = await varioPayRequest('/register', {
+        username: name,
+        email,
+        password
+      });
       if (!registration.success) {
         alert(registration.error || 'Unable to create your account.');
         return;
       }
     }
 
-    // The deployed API returns a session token and userId only from login.
-    const result = await varioPayRequest('/api/auth/login', { email, password });
-    if (!result.success || !result.token || !result.userId) {
-      alert(result.error || 'Authentication failed.');
-      return;
-    }
-
-    const profile = await varioPayRequest(
-      '/api/users/' + encodeURIComponent(result.userId),
-      null,
-      result.token
-    );
-    if (!profile.success || !profile.user) {
-      alert(profile.error || 'Your account was created, but the profile could not be loaded. Please sign in.');
+    // The deployed Worker uses POST /login and returns a session token (no userId/profile).
+    const result = await varioPayRequest('/login', { email, password });
+    if (!result.success || !result.token) {
+      alert(result.error || 'Authentication failed. Please check your email and password.');
       return;
     }
 
     const displayName = name ||
       localStorage.getItem('varioPayDisplayName') ||
-      (profile.user.email || email).split('@')[0] ||
+      email.split('@')[0] ||
       'VARIO PAY User';
 
     sessionStorage.setItem('varioPayToken', result.token);
-    localStorage.setItem('varioPayUserId', result.userId);
     localStorage.setItem('varioPayDisplayName', displayName);
-    localStorage.setItem('varioPayEmail', profile.user.email || email);
+    localStorage.setItem('varioPayEmail', email);
 
     openDashboard(displayName);
-    loadCloudProfile();
   } catch (error) {
-    alert('Unable to connect. Please try again.');
+    alert('Unable to connect to VARIO PAY. Please try again.');
     console.error(error);
   }
 });
@@ -1391,70 +1384,16 @@ async function varioPayRequest(endpoint, data = null, token = null) {
   return await response.json();
 }
 
-async function varioPayProfileRequest(method,data={},token=sessionStorage.getItem('varioPayToken')){
-  const response=await fetch(API_URL+'/api/profile',{
-    method,
-    headers:{
-      'Content-Type':'application/json',
-      ...(token?{'Authorization':'Bearer '+token}:{})
-    },
-    body:method==='GET'?undefined:JSON.stringify(data)
-  });
-  return await response.json();
-}
-
-async function loadCloudProfile(){
-  const token=sessionStorage.getItem('varioPayToken');
-  if(!token) return;
-  try{
-    const result=await varioPayProfileRequest('GET',{},token);
-    if(!result.success) return;
-    if(result.profile?.displayName){
-      localStorage.setItem('varioPayDisplayName',result.profile.displayName);
-      document.getElementById('customerName').textContent=result.profile.displayName;
-      document.getElementById('profileName').textContent=result.profile.displayName;
-    }
-    if(result.profile?.photoDataUrl){
-      localStorage.setItem('varioPayProfilePhoto',result.profile.photoDataUrl);
-    }else{
-      localStorage.removeItem('varioPayProfilePhoto');
-    }
-    syncProfilePhoto();
-  }catch(error){
-    console.warn('Cloud profile is not connected yet; keeping this device profile.',error);
-  }
-}
+// Cloud profile sync is not available on the currently deployed API.
+// Profile name and photo remain stored locally on this device.
 
 async function restoreExistingSession(){
+  // The deployed Worker issues a token but does not expose the old /api/users/{id}
+  // or /api/profile endpoints. Restore this browser's saved session locally.
   const token = sessionStorage.getItem('varioPayToken');
-  const userId = localStorage.getItem('varioPayUserId');
-  if (!token || !userId) {
-    sessionStorage.removeItem('varioPayToken');
-    return;
-  }
-
-  try {
-    const result = await varioPayRequest(
-      '/api/users/' + encodeURIComponent(userId),
-      null,
-      token
-    );
-    if (!result?.success || !result.user) {
-      sessionStorage.removeItem('varioPayToken');
-      localStorage.removeItem('varioPayUserId');
-      return;
-    }
-
-    const displayName = localStorage.getItem('varioPayDisplayName') ||
-      (result.user.email || '').split('@')[0] ||
-      'VARIO PAY User';
-    localStorage.setItem('varioPayDisplayName', displayName);
-    localStorage.setItem('varioPayEmail', result.user.email || '');
-    openDashboard(displayName);
-    await loadCloudProfile();
-  } catch (error) {
-    console.warn('Could not restore the current session.', error);
-  }
+  const displayName = localStorage.getItem('varioPayDisplayName');
+  if (!token || !displayName) return;
+  openDashboard(displayName);
 }
 
 restoreExistingSession();
