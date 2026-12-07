@@ -1411,6 +1411,26 @@ async function loadCloudProfile(){
     console.warn('Cloud profile is not connected yet; keeping this device profile.',error);
   }
 }
+
+async function restoreExistingSession(){
+  const token=sessionStorage.getItem('varioPayToken');
+  if(!token) return;
+  try{
+    const result=await varioPayRequest('/api/me',null,token);
+    if(!result?.success || !result.user){
+      sessionStorage.removeItem('varioPayToken');
+      return;
+    }
+    localStorage.setItem('varioPayDisplayName',result.user.full_name || '');
+    localStorage.setItem('varioPayEmail',result.user.email || '');
+    openDashboard(result.user.full_name || 'VARIO PAY User');
+    await loadCloudProfile();
+  }catch(error){
+    console.warn('Could not restore the current session.',error);
+  }
+}
+
+restoreExistingSession();
 </script>
 </body>
 </html>
