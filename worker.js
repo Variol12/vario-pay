@@ -18,7 +18,8 @@ function isAllowedOrigin(origin) {
   try {
     const url = new URL(origin);
     if (url.protocol !== "https:") return false;
-    return url.hostname === "vario-pay.pages.dev" ||
+    return url.hostname === "vario-pay.khabylame752.workers.dev" ||
+      url.hostname === "vario-pay.pages.dev" ||
       url.hostname.endsWith(".vario-pay.pages.dev");
   } catch {
     return false;
@@ -71,21 +72,25 @@ async function sha256Hex(value) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function hashPassword(password, saltBytes) {
+function randomToken() {
+  return toBase64(randomBytes(32)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+
+async function hashPassword(password, salt) {
   const key = await crypto.subtle.importKey(
     "raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]
   );
   const bits = await crypto.subtle.deriveBits({
     name: "PBKDF2",
     hash: "SHA-256",
-    salt: saltBytes,
+    salt: encoder.encode(salt),
     iterations: PBKDF2_ITERATIONS
   }, key, 256);
-  return toBase64(new Uint8Array(bits));
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function verifyPassword(password, salt, expectedHash) {
-  const actual = await hashPassword(password, fromBase64(salt));
+  const actual = await hashPassword(password, salt);
   const a = encoder.encode(actual);
   const b = encoder.encode(expectedHash);
   if (a.length !== b.length) return false;
@@ -176,12 +181,12 @@ async function handle(request, env) {
     if (existing) return json({ success: false, error: "An account with this email already exists." }, 409, origin);
 
     const userId = crypto.randomUUID();
-    const salt = randomBytes(16);
+    const salt = randomToken();
     const passwordHash = await hashPassword(password, salt);
     try {
       await env.DB.prepare(
         "INSERT INTO users (id, full_name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)"
-      ).bind(userId, fullName, email, toBase64(salt) + ":" + passwordHash, new Date().toISOString()).run();
+      ).bind(userId, fullName, email, salt + ":" + passwordHash, new Date().toISOString()).run();
     } catch {
       return json({ success: false, error: "Unable to create this account. Please try again." }, 500, origin);
     }
