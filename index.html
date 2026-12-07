@@ -1258,7 +1258,7 @@ function saveProfilePhoto(event){
   const reader = new FileReader();
   reader.onload = ()=>{
     const image = new Image();
-    image.onload = ()=>{
+    image.onload = async ()=>{
       const canvas = document.createElement('canvas');
       const maxSide = 360;
       const scale = Math.min(1,maxSide/Math.max(image.width,image.height));
