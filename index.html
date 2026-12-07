@@ -1166,7 +1166,6 @@ authForm.addEventListener('submit', async (event) => {
 
   if (creatingAccount) {
     name = document.getElementById('fullName').value.trim();
-
     if (!name) {
       alert('Please enter your full name.');
       return;
@@ -1174,29 +1173,43 @@ authForm.addEventListener('submit', async (event) => {
   }
 
   try {
-    const result = creatingAccount
-      ? await varioPayRequest('/api/register', {
-          full_name: name,
-          email,
-          password
-        })
-      : await varioPayRequest('/api/login', {
-          email,
-          password
-        });
+    if (creatingAccount) {
+      const registration = await varioPayRequest('/api/auth/register', { email, password });
+      if (!registration.success) {
+        alert(registration.error || 'Unable to create your account.');
+        return;
+      }
+    }
 
-    if (!result.success) {
+    // The deployed API returns a session token and userId only from login.
+    const result = await varioPayRequest('/api/auth/login', { email, password });
+    if (!result.success || !result.token || !result.userId) {
       alert(result.error || 'Authentication failed.');
       return;
     }
 
+    const profile = await varioPayRequest(
+      '/api/users/' + encodeURIComponent(result.userId),
+      null,
+      result.token
+    );
+    if (!profile.success || !profile.user) {
+      alert(profile.error || 'Your account was created, but the profile could not be loaded. Please sign in.');
+      return;
+    }
+
+    const displayName = name ||
+      localStorage.getItem('varioPayDisplayName') ||
+      (profile.user.email || email).split('@')[0] ||
+      'VARIO PAY User';
+
     sessionStorage.setItem('varioPayToken', result.token);
-    localStorage.setItem('varioPayDisplayName', result.user.full_name);
-    localStorage.setItem('varioPayEmail', result.user.email || email);
+    localStorage.setItem('varioPayUserId', result.userId);
+    localStorage.setItem('varioPayDisplayName', displayName);
+    localStorage.setItem('varioPayEmail', profile.user.email || email);
 
-    openDashboard(result.user.full_name);
+    openDashboard(displayName);
     loadCloudProfile();
-
   } catch (error) {
     alert('Unable to connect. Please try again.');
     console.error(error);
@@ -1219,9 +1232,9 @@ function openDashboard(name){
 }
 
 function logout(){
-  const token = sessionStorage.getItem('varioPayToken');
-  if(token) varioPayRequest('/api/logout', {}, token).catch(()=>{});
+  // The current deployed API has no logout route; clear this browser session locally.
   sessionStorage.removeItem('varioPayToken');
+  localStorage.removeItem('varioPayUserId');
   appScreen.classList.add('hidden');
   bottomNav.classList.add('hidden');
   authScreen.classList.remove('hidden');
@@ -1413,20 +1426,34 @@ async function loadCloudProfile(){
 }
 
 async function restoreExistingSession(){
-  const token=sessionStorage.getItem('varioPayToken');
-  if(!token) return;
-  try{
-    const result=await varioPayRequest('/api/me',null,token);
-    if(!result?.success || !result.user){
+  const token = sessionStorage.getItem('varioPayToken');
+  const userId = localStorage.getItem('varioPayUserId');
+  if (!token || !userId) {
+    sessionStorage.removeItem('varioPayToken');
+    return;
+  }
+
+  try {
+    const result = await varioPayRequest(
+      '/api/users/' + encodeURIComponent(userId),
+      null,
+      token
+    );
+    if (!result?.success || !result.user) {
       sessionStorage.removeItem('varioPayToken');
+      localStorage.removeItem('varioPayUserId');
       return;
     }
-    localStorage.setItem('varioPayDisplayName',result.user.full_name || '');
-    localStorage.setItem('varioPayEmail',result.user.email || '');
-    openDashboard(result.user.full_name || 'VARIO PAY User');
+
+    const displayName = localStorage.getItem('varioPayDisplayName') ||
+      (result.user.email || '').split('@')[0] ||
+      'VARIO PAY User';
+    localStorage.setItem('varioPayDisplayName', displayName);
+    localStorage.setItem('varioPayEmail', result.user.email || '');
+    openDashboard(displayName);
     await loadCloudProfile();
-  }catch(error){
-    console.warn('Could not restore the current session.',error);
+  } catch (error) {
+    console.warn('Could not restore the current session.', error);
   }
 }
 
