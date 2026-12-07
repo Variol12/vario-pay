@@ -333,10 +333,7 @@ body:after{
   font-weight:800;
 }
 
-.verified{
-  color:var(--cyan);
-  font-size:19px;
-}
+.demo-pill{display:inline-flex;align-items:center;border:1px solid #087cff88;background:#06234a;color:#8bdcff;border-radius:20px;padding:4px 8px;font-size:9px;font-weight:800;letter-spacing:1px;}
 
 .balance-area{
   margin:18px 0 24px;
@@ -363,6 +360,8 @@ body:after{
   font-size:16px;
   margin-bottom:3px;
 }
+.demo-caption{color:#8da5c8;font-size:11px;margin-top:5px;letter-spacing:.2px;}
+.card-demo-note{color:#8da5c8;font-size:11px;text-align:center;margin:-14px 0 22px;line-height:1.5;}
 
 .balance-value{
   font-size:55px;
@@ -875,7 +874,7 @@ body:after{
 
         <div class="field">
           <label for="password">Password</label>
-          <input id="password" type="password" placeholder="Enter your password" required minlength="6" autocomplete="current-password">
+          <input id="password" type="password" placeholder="Enter your password" required minlength="10" autocomplete="current-password">
         </div>
 
         <button class="primary-btn" id="authSubmit" type="submit">Sign In</button>
@@ -924,7 +923,7 @@ body:after{
         <div class="welcome">Welcome back,</div>
         <div class="customer-name">
           <span id="customerName">Louis Vario</span>
-          <span class="verified">●</span>
+          <span class="demo-pill">DEMO</span>
         </div>
       </div>
     </div>
@@ -934,6 +933,7 @@ body:after{
     <section class="balance-area">
       <div class="balance-label">Your Balance</div>
       <div class="balance-value">$0.00</div>
+      <div class="demo-caption">Demo balance · No real funds</div>
       <div class="balance-change">
         <span class="change-icon">↗</span>
         +0.00%
@@ -959,6 +959,7 @@ body:after{
         </div>
       </div>
     </section>
+    <p class="card-demo-note">Card preview only · Not issued or active</p>
 
     <!-- QUICK ACTIONS -->
 
