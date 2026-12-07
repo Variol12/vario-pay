@@ -1101,34 +1101,56 @@ document.getElementById('switchAuth').addEventListener('click',()=>{
   setAuthMode(!creatingAccount);
 });
 
-authForm.addEventListener('submit',(event)=>{
+
+authForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
-  let name = 'Louis Vario';
+  let name = '';
 
-  if(!email || password.length < 6){
-    alert('Please enter a valid email and a password of at least 6 characters.');
+  if (!email || password.length < 10) {
+    alert('Enter a valid email and a password of at least 10 characters.');
     return;
   }
 
-  if(creatingAccount){
+  if (creatingAccount) {
     name = document.getElementById('fullName').value.trim();
 
-    if(!name){
+    if (!name) {
       alert('Please enter your full name.');
       return;
     }
-
-    // Demo only: save the display name, never the password.
-    localStorage.setItem('varioPayDisplayName',name);
-  }else{
-    name = localStorage.getItem('varioPayDisplayName') || 'Louis Vario';
   }
 
-  openDashboard(name);
+  try {
+    const result = creatingAccount
+      ? await varioPayRequest('/api/register', {
+          full_name: name,
+          email,
+          password
+        })
+      : await varioPayRequest('/api/login', {
+          email,
+          password
+        });
+
+    if (!result.success) {
+      alert(result.error || 'Authentication failed.');
+      return;
+    }
+
+    sessionStorage.setItem('varioPayToken', result.token);
+    localStorage.setItem('varioPayDisplayName', result.user.full_name);
+
+    openDashboard(result.user.full_name);
+
+  } catch (error) {
+    alert('Unable to connect. Please try again.');
+    console.error(error);
+  }
 });
+
 
 function openDashboard(name){
   document.getElementById('customerName').textContent = name;
