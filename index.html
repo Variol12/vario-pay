@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080e1c">
+<title>VARIO PAY — Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#080e1c;--panel:#101a2d;--blue:#1677ff;--muted:#8c9ab1;--white:#f5f8ff}
+body{background:var(--bg);color:var(--white);font-family:Arial,sans-serif;min-height:100vh}
+button{font:inherit;cursor:pointer}
+.app{max-width:1100px;margin:auto;padding:25px 20px 100px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}
+.logo{font-size:23px;font-weight:900;letter-spacing:2px}
+.logo span{color:#2585ff}
+.profile{width:42px;height:42px;border-radius:50%;background:#172c4b;display:grid;place-items:center;color:#61a5ff;font-weight:bold}
+.welcome{margin-bottom:24px}
+.welcome p{color:var(--muted);font-size:14px;margin-top:7px}
+h1{font-size:25px}
+.balance{background:linear-gradient(125deg,#123c83,#075bd6 65%,#087eff);border-radius:22px;padding:25px;margin-bottom:22px;box-shadow:0 15px 40px #006aff25}
+.balance-top{display:flex;justify-content:space-between;align-items:center;color:#d7e8ff;font-size:13px}
+.balance-amount{font-size:35px;font-weight:800;margin:18px 0 8px}
+.demo{font-size:11px;color:#d3e5ff;background:#ffffff20;padding:7px 10px;border-radius:20px}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 30px}
+.action{background:var(--panel);border:1px solid #1c2a40;border-radius:15px;padding:17px 8px;text-align:center;color:white}
+.action .symbol{font-size:22px;display:block;margin-bottom:9px;color:#57a1ff}
+.action small{font-size:12px}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+.section-head h2{font-size:18px}
+.section-head span{font-size:12px;color:#64a5ff}
+.card{background:linear-gradient(135deg,#101b30,#172b49);border:1px solid #263c5c;border-radius:20px;padding:22px;max-width:440px;margin-bottom:30px}
+.card-brand{display:flex;justify-content:space-between;align-items:center}
+.chip{width:38px;height:28px;border-radius:7px;background:linear-gradient(135deg,#e5d6a0,#9d8950)}
+.card-number{font-size:19px;letter-spacing:3px;margin:28px 0}
+.card-bottom{display:flex;justify-content:space-between;font-size:12px;color:#bdcce0}
+.visa{font-size:24px;font-weight:900;font-style:italic}
+.transactions{background:var(--panel);border:1px solid #1c2a40;border-radius:17px;padding:5px 18px}
+.transaction{display:flex;justify-content:space-between;align-items:center;padding:17px 0;border-bottom:1px solid #26334a}
+.transaction:last-child{border:0}
+.transaction small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
+.amount{font-weight:bold;font-size:14px}
+.positive{color:#45d6a0}
+.negative{color:#f3f5fa}
+.notice{font-size:11px;color:#8c9ab1;text-align:center;margin-top:22px;line-height:1.6}
+nav{position:fixed;bottom:0;left:0;right:0;background:#0d1728;border-top:1px solid #20304a;display:flex;justify-content:center;gap:0;padding:12px 5px;z-index:5}
+nav button{background:none;border:0;color:#8191aa;flex:1;max-width:140px;font-size:11px;padding:5px}
+nav button span{display:block;font-size:19px;margin-bottom:5px}
+nav button.active{color:#4b9aff}
+.modal{display:none;position:fixed;inset:0;background:#000b;z-index:10;align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modal-box{background:#111d31;border:1px solid #29415f;border-radius:20px;padding:25px;width:100%;max-width:390px}
+.modal-box h2{margin-bottom:15px}
+.modal-box p{color:#a9b7cc;font-size:13px;line-height:1.6;margin-bottom:18px}
+.modal-box button{width:100%;padding:13px;background:#176fff;color:white;border:0;border-radius:10px;margin-top:10px}
+.modal-box .close{background:#25334a}
+@media(max-width:520px){
+.app{padding:20px 15px 100px}
+.actions{gap:8px}
+.action{padding:14px 4px}
+.action small{font-size:10px}
+.balance-amount{font-size:32px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<div class="logo">VARIO <span>PAY.</span></div>
+<div class="profile">V</div>
+</header>
+
+<div class="welcome">
+<h1>Welcome back 👋</h1>
+<p>Your personal payment dashboard</p>
+</div>
+
+<section class="balance">
+<div class="balance-top">
+<span>Available balance</span>
+<span class="demo">DEMO ACCOUNT</span>
+</div>
+<div class="balance-amount">$2,450.00</div>
+<div style="font-size:12px;color:#d7e8ff">Sample balance · Not real funds</div>
+</section>
+
+<div class="actions">
+<button class="action" onclick="openModal('Add Funds')"><span class="symbol">＋</span><small>Add Funds</small></button>
+<button class="action" onclick="openModal('My Cards')"><span class="symbol">▣</span><small>My Cards</small></button>
+<button class="action" onclick="openModal('Create Card')"><span class="symbol">＋</span><small>Create Card</small></button>
+<button class="action" onclick="openModal('Transactions')"><span class="symbol">↗</span><small>History</small></button>
+</div>
+
+<div class="section-head">
+<h2>My Virtual Card</h2>
+<span>MANAGE →</span>
+</div>
+
+<div class="card">
+<div class="card-brand">
+<strong>VARIO PAY</strong>
+<div class="chip"></div>
+</div>
+<div class="card-number">•••• &nbsp;•••• &nbsp;•••• &nbsp;4829</div>
+<div class="card-bottom">
+<div>CARD HOLDER<br><strong>VARIO USER</strong></div>
+<div>EXPIRES<br><strong>••/••</strong></div>
+<div class="visa">VISA</div>
+</div>
+</div>
+
+<div class="section-head">
+<h2>Recent Activity</h2>
+<span>VIEW ALL →</span>
+</div>
+
+<div class="transactions">
+<div class="transaction">
+<div>Online payment<small>Sample transaction</small></div>
+<div class="amount negative">-$45.00</div>
+</div>
+<div class="transaction">
+<div>Deposit received<small>Sample transaction</small></div>
+<div class="amount positive">+$200.00</div>
+</div>
+<div class="transaction">
+<div>Subscription<small>Sample transaction</small></div>
+<div class="amount negative">-$12.00</div>
+</div>
+</div>
+
+<p class="notice">VARIO PAY prototype. No real funds, Visa cards, deposits or payments are processed by this demo.</p>
+</div>
+
+<nav>
+<button class="active" onclick="navClick(this,'Dashboard')"><span>⌂</span>Home</button>
+<button onclick="navClick(this,'My Cards')"><span>▣</span>Cards</button>
+<button onclick="navClick(this,'Add Funds')"><span>＋</span>Funds</button>
+<button onclick="navClick(this,'Settings')"><span>⚙</span>Settings</button>
+</nav>
+
+<div class="modal" id="modal">
+<div class="modal-box">
+<h2 id="modalTitle">VARIO PAY</h2>
+<p id="modalText"></p>
+<button onclick="closeModal()">Continue</button>
+<button class="close" onclick="closeModal()">Close</button>
+</div>
+</div>
+
+<script>
+function openModal(section){
+document.getElementById('modalTitle').textContent=section;
+let messages={
+'Add Funds':'Choose your preferred funding method. MonCash (Haiti) and USDT TRC20 will be displayed here. Real deposits are not enabled yet.',
+'My Cards':'Your virtual card management area. This is a sample card, not an issued or usable Visa card.',
+'Create Card':'Card requests will be available after an authorized card issuer is connected.',
+'Transactions':'Your transaction history will appear here once real payment services are connected.',
+'Settings':'Your profile and account security settings will be available here.'
+};
+document.getElementById('modalText').textContent=messages[section]||'Welcome to VARIO PAY.';
+document.getElementById('modal').classList.add('show');
+}
+function closeModal(){document.getElementById('modal').classList.remove('show')}
+function navClick(button,section){
+document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+button.classList.add('active');
+openModal(section);
+}
+</script>
+</body>
+</html>
