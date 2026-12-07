@@ -1194,6 +1194,7 @@ authForm.addEventListener('submit', async (event) => {
     localStorage.setItem('varioPayEmail', result.user.email || email);
 
     openDashboard(result.user.full_name);
+    loadCloudProfile();
 
   } catch (error) {
     alert('Unable to connect. Please try again.');
@@ -1268,8 +1269,14 @@ function saveProfilePhoto(event){
       try{
         localStorage.setItem('varioPayProfilePhoto',compressed);
         syncProfilePhoto();
+        const token = sessionStorage.getItem('varioPayToken');
+        if(token){
+          const cloud = await varioPayProfileRequest('PUT',{photoDataUrl:compressed},token);
+          if(!cloud.success) console.warn('Cloud profile photo sync is not active yet:',cloud.error);
+        }
       }catch(error){
-        alert('This photo could not be saved on this device. Try a smaller image.');
+        console.error(error);
+        alert('The photo was saved on this device, but cloud sync is not available yet.');
       }
       event.target.value='';
     };
@@ -1279,9 +1286,16 @@ function saveProfilePhoto(event){
   reader.readAsDataURL(file);
 }
 
-function removeProfilePhoto(){
+async function removeProfilePhoto(){
   localStorage.removeItem('varioPayProfilePhoto');
   syncProfilePhoto();
+  const token = sessionStorage.getItem('varioPayToken');
+  if(token){
+    try{
+      const result = await varioPayProfileRequest('DELETE',{},token);
+      if(!result.success) console.warn('Cloud photo removal is not active yet:',result.error);
+    }catch(error){console.warn('Cloud photo removal unavailable:',error);}
+  }
 }
 
 function editProfileName(){
@@ -1293,6 +1307,12 @@ function editProfileName(){
   localStorage.setItem('varioPayDisplayName',clean);
   document.getElementById('customerName').textContent = clean;
   document.getElementById('profileName').textContent = clean;
+  const token = sessionStorage.getItem('varioPayToken');
+  if(token){
+    varioPayProfileRequest('PUT',{displayName:clean},token)
+      .then(result=>{if(!result.success) console.warn('Cloud name sync is not active yet:',result.error);})
+      .catch(error=>console.warn('Cloud name sync unavailable:',error));
+  }
 }
 
 function navigate(pageId,button){
@@ -1354,8 +1374,41 @@ async function varioPayRequest(endpoint, data = null, token = null) {
     },
     body: data ? JSON.stringify(data) : undefined
   });
-
   return await response.json();
+}
+
+async function varioPayProfileRequest(method,data={},token=sessionStorage.getItem('varioPayToken')){
+  const response=await fetch(API_URL+'/api/profile',{
+    method,
+    headers:{
+      'Content-Type':'application/json',
+      ...(token?{'Authorization':'Bearer '+token}:{})
+    },
+    body:method==='GET'?undefined:JSON.stringify(data)
+  });
+  return await response.json();
+}
+
+async function loadCloudProfile(){
+  const token=sessionStorage.getItem('varioPayToken');
+  if(!token) return;
+  try{
+    const result=await varioPayProfileRequest('GET',{},token);
+    if(!result.success) return;
+    if(result.profile?.displayName){
+      localStorage.setItem('varioPayDisplayName',result.profile.displayName);
+      document.getElementById('customerName').textContent=result.profile.displayName;
+      document.getElementById('profileName').textContent=result.profile.displayName;
+    }
+    if(result.profile?.photoDataUrl){
+      localStorage.setItem('varioPayProfilePhoto',result.profile.photoDataUrl);
+    }else{
+      localStorage.removeItem('varioPayProfilePhoto');
+    }
+    syncProfilePhoto();
+  }catch(error){
+    console.warn('Cloud profile is not connected yet; keeping this device profile.',error);
+  }
 }
 </script>
 </body>
