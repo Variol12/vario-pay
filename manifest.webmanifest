@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "VARIO PAY",
+  "short_name": "VARIO PAY",
+  "description": "Your VARIO PAY digital wallet",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#030713",
+  "theme_color": "#030713",
+  "icons": [
+    {
+      "src": "/icons/vario-pay.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
