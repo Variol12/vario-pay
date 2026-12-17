@@ -1155,7 +1155,8 @@ document.getElementById('switchAuth').addEventListener('click',()=>{
 authForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
-  const email = document.getElementById('email').value.trim();
+  const submitButton = document.getElementById('authSubmit');
+  const email = document.getElementById('email').value.trim().toLowerCase();
   const password = document.getElementById('password').value;
   let name = '';
 
@@ -1166,37 +1167,56 @@ authForm.addEventListener('submit', async (event) => {
 
   if (creatingAccount) {
     name = document.getElementById('fullName').value.trim();
-    if (!name) {
-      alert('Please enter your full name.');
+    if (name.length < 2) {
+      alert('Please enter your full name (at least 2 characters).');
       return;
     }
   }
 
+  submitButton.disabled = true;
+  submitButton.textContent = creatingAccount ? 'Creating account…' : 'Signing in…';
+
   try {
+    let result;
+
     if (creatingAccount) {
-      // The deployed Worker uses POST /register and calls the name field "username".
-      const registration = await varioPayRequest('/register', {
-        username: name,
-        email,
-        password
+      // Support both API versions while the deployed Worker is being aligned:
+      // current API: /api/register + full_name; legacy API: /register + username.
+      let registration = await varioPayRequest('/api/register', {
+        full_name: name, email, password
       });
+
+      if (!registration.success && registration.status === 404) {
+        registration = await varioPayRequest('/register', {
+          username: name, email, password
+        });
+      }
+
       if (!registration.success) {
         alert(registration.error || 'Unable to create your account.');
         return;
       }
+
+      // The current API signs the new user in as part of registration.
+      result = registration.token ? registration : null;
     }
 
-    // The deployed Worker uses POST /login and returns a session token (no userId/profile).
-    const result = await varioPayRequest('/login', { email, password });
+    // Existing accounts sign in through either supported API route.
+    if (!result) {
+      result = await varioPayRequest('/api/login', { email, password });
+      if (!result.success && result.status === 404) {
+        result = await varioPayRequest('/login', { email, password });
+      }
+    }
+
     if (!result.success || !result.token) {
       alert(result.error || 'Authentication failed. Please check your email and password.');
       return;
     }
 
-    const displayName = name ||
+    const displayName = result.user?.full_name || name ||
       localStorage.getItem('varioPayDisplayName') ||
-      email.split('@')[0] ||
-      'VARIO PAY User';
+      email.split('@')[0] || 'VARIO PAY User';
 
     sessionStorage.setItem('varioPayToken', result.token);
     localStorage.setItem('varioPayDisplayName', displayName);
@@ -1204,8 +1224,11 @@ authForm.addEventListener('submit', async (event) => {
 
     openDashboard(displayName);
   } catch (error) {
-    alert('Unable to connect to VARIO PAY. Please try again.');
-    console.error(error);
+    alert('Unable to connect to VARIO PAY. Please check your connection and try again.');
+    console.error('VARIO PAY authentication error:', error);
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = creatingAccount ? 'Create Account' : 'Sign In';
   }
 });
 
@@ -1381,7 +1404,10 @@ async function varioPayRequest(endpoint, data = null, token = null) {
     },
     body: data ? JSON.stringify(data) : undefined
   });
-  return await response.json();
+  let payload;
+  try { payload = await response.json(); }
+  catch { payload = { success: false, error: 'The server returned an unreadable response.' }; }
+  return { ...payload, status: response.status };
 }
 
 // Cloud profile sync is not available on the currently deployed API.
