@@ -118,11 +118,19 @@ async function getSessionUser(request, env) {
   if (!header.startsWith("Bearer ")) return null;
   const token = header.slice(7);
   if (token.length < 40 || token.length > 200) return null;
-  const tokenHash = await sha256Hex(token);
-  const row = await env.DB.prepare(
+  let tokenHash = await sha256Hex(token);
+  let row = await env.DB.prepare(
     "SELECT users.id AS id, users.full_name AS full_name, users.email AS email, sessions.expires_at AS expires_at " +
     "FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? LIMIT 1"
   ).bind(tokenHash).first();
+  // Preserve sessions issued by the older live Worker during the API upgrade.
+  if (!row) {
+    tokenHash = await hashPassword(token, "vario-pay-session-v1");
+    row = await env.DB.prepare(
+      "SELECT users.id AS id, users.full_name AS full_name, users.email AS email, sessions.expires_at AS expires_at " +
+      "FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? LIMIT 1"
+    ).bind(tokenHash).first();
+  }
   if (!row) return null;
   const expiry = Date.parse(row.expires_at);
   if (!Number.isFinite(expiry) || expiry <= Date.now()) {
@@ -140,6 +148,12 @@ async function issueSession(env, userId) {
     "INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)"
   ).bind(crypto.randomUUID(), userId, tokenHash, expiresAt, new Date().toISOString()).run();
   return token;
+}
+
+async function ensureDefaultWallet(env, userId) {
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO wallets (id, user_id, currency, balance) VALUES (?, ?, 'USD', 0)"
+  ).bind(crypto.randomUUID(), userId).run();
 }
 
 async function handle(request, env) {
@@ -190,6 +204,7 @@ async function handle(request, env) {
     } catch {
       return json({ success: false, error: "Unable to create this account. Please try again." }, 500, origin);
     }
+    await ensureDefaultWallet(env, userId);
     const token = await issueSession(env, userId);
     return json({ success: true, token, user: { id: userId, full_name: fullName, email } }, 201, origin);
   }
@@ -220,6 +235,33 @@ async function handle(request, env) {
     const user = await getSessionUser(request, env);
     if (!user) return json({ success: false, error: "Please sign in again." }, 401, origin);
     return json({ success: true, user }, 200, origin);
+  }
+
+  if (path === "/api/wallet" && request.method === "GET") {
+    const user = await getSessionUser(request, env);
+    if (!user) return json({ success: false, error: "Please sign in again." }, 401, origin);
+    await ensureDefaultWallet(env, user.id);
+    const wallets = await env.DB.prepare(
+      "SELECT currency, balance FROM wallets WHERE user_id = ? ORDER BY currency"
+    ).bind(user.id).all();
+    return json({
+      success: true,
+      wallets: (wallets.results || []).map(row => ({
+        currency: row.currency,
+        balance: Number(row.balance) || 0
+      }))
+    }, 200, origin);
+  }
+
+  if (path === "/api/transactions" && request.method === "GET") {
+    const user = await getSessionUser(request, env);
+    if (!user) return json({ success: false, error: "Please sign in again." }, 401, origin);
+    const requestedLimit = Number.parseInt(url.searchParams.get("limit") || "20", 10);
+    const limit = Number.isFinite(requestedLimit) ? Math.min(50, Math.max(1, requestedLimit)) : 20;
+    const transactions = await env.DB.prepare(
+      "SELECT id, type, amount, currency, status, created_at FROM transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?"
+    ).bind(user.id, limit).all();
+    return json({ success: true, transactions: transactions.results || [] }, 200, origin);
   }
 
   if (path === "/api/logout" && request.method === "POST") {
