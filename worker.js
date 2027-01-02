@@ -73,7 +73,7 @@ async function sha256Hex(value) {
 }
 
 function randomToken() {
-  return toBase64(randomBytes(32)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return toBase64(randomBytes(32)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 async function hashPassword(password, salt) {
